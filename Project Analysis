@@ -1,0 +1,365 @@
+# 📋 تقرير التحليل الشامل — مشروع AlAsma.Web
+
+> **الأسمى للنشر والتوزيع** — نظام إدارة المبيعات وعقود المؤلفين  
+> تاريخ التحليل: 25 فبراير 2026
+
+---
+
+## 1. 🏗️ هيكلة المشروع (Folder Structure)
+
+```
+AlAsma.Web/
+├── AlAsma.Web.slnx                 ← ملف الـ Solution
+└── AlAsma.Web/                     ← المشروع الرئيسي
+    ├── Program.cs                  ← نقطة البداية + تسجيل الخدمات
+    ├── appsettings.json            ← الاتصال بالـ Database
+    │
+    ├── Models/                     ← كيانات قاعدة البيانات
+    │   ├── BaseEntity.cs           ← أساس كل موديل (Id, CreatedAt, UpdatedAt)
+    │   ├── Author.cs               ← المؤلف/الكاتب
+    │   └── Sale.cs                 ← عملية البيع
+    │
+    ├── Data/
+    │   └── AppDbContext.cs         ← Entity Framework Context + Seeding
+    │
+    ├── Migrations/                 ← Migrations EF (جاهزة)
+    │
+    ├── DTOs/
+    │   └── Dtos.cs                 ← كل DTOs في ملف واحد
+    │
+    ├── Interfaces/
+    │   └── Interfaces.cs           ← كل Interfaces في ملف واحد
+    │
+    ├── Repositories/
+    │   └── Repositories.cs         ← Author + Sale + UnitOfWork
+    │
+    ├── Services/
+    │   ├── AuthService.cs          ← تسجيل الدخول
+    │   ├── AuthorService.cs        ← CRUD المؤلفين
+    │   └── SaleService.cs          ← CRUD المبيعات + Export
+    │
+    ├── Controllers/
+    │   └── AccountController.cs    ← Login / Logout
+    │
+    ├── Areas/
+    │   ├── Admin/
+    │   │   ├── Controllers/
+    │   │   │   ├── DashboardController.cs   ← صفحة المبيعات الرئيسية
+    │   │   │   └── AuthorsController.cs     ← إدارة المؤلفين
+    │   │   └── Views/
+    │   │       ├── Dashboard/Index.cshtml   ← صفحة لوحة التحكم
+    │   │       └── Authors/Manage.cshtml    ← صفحة المؤلفين
+    │   └── Author/
+    │       ├── Controllers/
+    │       │   └── SalesController.cs       ← مبيعات الكاتب
+    │       └── Views/
+    │           └── Sales/MySales.cshtml     ← صفحة الكاتب
+    │
+    ├── Views/
+    │   ├── Account/Login.cshtml    ← صفحة الدخول
+    │   └── Shared/
+    │       ├── _Layout.cshtml      ← الـ Layout الأساسي
+    │       ├── _Navbar.cshtml      ← شريط التنقل
+    │       └── _Footer.cshtml      ← الفوتر
+    │
+    └── wwwroot/
+        ├── css/
+        │   ├── login.css
+        │   ├── admin.css
+        │   ├── author-manage.css
+        │   ├── my-sales.css
+        │   └── shared.css
+        └── js/
+            ├── admin.js
+            └── author-manage.js
+```
+
+---
+
+## 2. 🗄️ قاعدة البيانات
+
+**اسم الـ DB:** `AlAsma_SalesDB` على `(localdb)\MSSQLLocalDB`
+
+### جدول `Authors`
+
+| العمود        | النوع         | ملاحظات            |
+| ------------- | ------------- | ------------------ |
+| Id            | int           | PK, Identity       |
+| Name          | nvarchar(200) | مطلوب              |
+| Code          | nvarchar(50)  | Unique Index       |
+| PasswordHash  | nvarchar(500) | BCrypt             |
+| ContractStart | datetime?     | اختياري            |
+| ContractEnd   | datetime?     | اختياري            |
+| BasicFees     | decimal(18,2) | المصروفات الأساسية |
+| IsAdmin       | bit           | admin/author       |
+| CreatedAt     | datetime      | تلقائي             |
+| UpdatedAt     | datetime?     | عند التعديل        |
+
+### جدول `Sales`
+
+| العمود        | النوع         | ملاحظات                                           |
+| ------------- | ------------- | ------------------------------------------------- |
+| Id            | int           | PK, Identity                                      |
+| BookTitle     | nvarchar(300) | مطلوب                                             |
+| AuthorId      | int           | FK → Authors                                      |
+| SalePrice     | decimal(18,2) |                                                   |
+| BasicExpenses | decimal(18,2) |                                                   |
+| TotalAmount   | decimal(18,2) | **يُحسب backend فقط** = SalePrice + BasicExpenses |
+| Quantity      | int           |                                                   |
+| StoreLocation | nvarchar(200) | منفذ البيع                                        |
+| SaleDate      | datetime      | تلقائي = Now                                      |
+| CreatedAt     | datetime      |                                                   |
+| UpdatedAt     | datetime?     |                                                   |
+
+### Seed Data مبني جوه الـ Migration
+
+```
+Code: ADMIN | Password: admin123 | IsAdmin: true
+```
+
+---
+
+## 3. 📄 الصفحات الثلاث
+
+---
+
+### 🔐 صفحة 1: تسجيل الدخول — `/Account/Login`
+
+**ملف View:** `Views/Account/Login.cshtml`  
+**Controller:** `AccountController.cs`  
+**CSS:** `wwwroot/css/login.css`  
+**Layout:** `null` (صفحة مستقلة)
+
+#### الـ UI:
+
+- Logo دار الأسمى (صورة)
+- حقل "كود المستخدم"
+- حقل "كلمة المرور"
+- زر "دخول للنظام"
+- رسالة تحفيزية
+
+#### الأزرار وربطها بالـ Backend:
+
+| الزر                  | الـ Action            | ماذا يفعل                                                                                                |
+| --------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
+| **دخول للنظام**       | `POST /Account/Login` | يتحقق من الكود + BCrypt password، ينشئ Cookie Authentication، يوجه Admin → Dashboard أو Author → MySales |
+| (تلقائي إن مسجل دخول) | `GET /Account/Login`  | يعمل Redirect مباشرة بدون إظهار صفحة اللوجن                                                              |
+
+#### الـ Logout:
+
+- زر "خروج" في الـ Navbar: `POST /Account/Logout` → يحذف الكوكي → يرجع لصفحة اللوجن
+
+---
+
+### 👑 صفحة 2: لوحة تحكم الأدمن — `/Admin/Dashboard/Index`
+
+**ملف View:** `Areas/Admin/Views/Dashboard/Index.cshtml`  
+**Controller:** `Areas/Admin/Controllers/DashboardController.cs`  
+**JS:** `wwwroot/js/admin.js`  
+**CSS:** `wwwroot/css/admin.css`  
+**الصلاحية:** `[Authorize(Roles = "Admin")]` فقط
+
+#### القسم الأول: فورم تسجيل بيع جديد
+
+| الحقل             | id التاج         | البيانات                 |
+| ----------------- | ---------------- | ------------------------ |
+| اسم الكتاب        | `#booktitle`     | BookTitle                |
+| كود الكاتب (رقم)  | `#authorId`      | AuthorId                 |
+| سعر البيع         | `#priceTag`      | SalePrice                |
+| مصروفات أساسية    | `#basic`         | BasicExpenses            |
+| المجموع (preview) | `#total`         | يُحسب تلقائياً في الـ JS |
+| الكمية            | `#count`         | Quantity                 |
+| منفذ البيع        | `#storeLocation` | StoreLocation            |
+
+#### الأزرار:
+
+| الزر                             | الـ Action                                     | يؤثر على                                             |
+| -------------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
+| **حفظ البيانات** `#addSaleBtn`   | `POST /Admin/Dashboard/CreateSale` (JSON)      | يُضيف صف جديد في جدول `Sales`                        |
+| **تعديل** ✏️ (لكل صف)            | يفتح Edit Modal                                | —                                                    |
+| **حفظ التعديلات** (في الـ Modal) | `POST /Admin/Dashboard/UpdateSale` (JSON)      | يُعدل صف في جدول `Sales`                             |
+| **حذف** 🗑️ (لكل صف)              | `POST /Admin/Dashboard/DeleteSale/{id}`        | يحذف صف من جدول `Sales`                              |
+| **بحث بالاسم** `#searchByTitle`  | `GET /Admin/Dashboard/Search?term=xx&by=title` | يفلتر السجلات — **لا يغير DB**                       |
+| **بحث بالكود** `#searchByCode`   | `GET /Admin/Dashboard/Search?term=xx&by=code`  | يفلتر السجلات — **لا يغير DB**                       |
+| **تحميل ملف Word** `#exportWord` | `GET /Admin/Dashboard/ExportWord`              | يُولّد ملف `.doc` HTML بكل المبيعات — **لا يغير DB** |
+
+#### الجدول يعرض:
+
+الكتاب | كود الكاتب | السعر | المصروفات | المجموع | الكمية | المنفذ | التاريخ والوقت | إجراءات
+
+---
+
+### 👥 صفحة 3: إدارة المؤلفين — `/Admin/Authors/Manage`
+
+**ملف View:** `Areas/Admin/Views/Authors/Manage.cshtml`  
+**Controller:** `Areas/Admin/Controllers/AuthorsController.cs`  
+**JS:** `wwwroot/js/author-manage.js`  
+**CSS:** `wwwroot/css/author-manage.css`  
+**الصلاحية:** `[Authorize(Roles = "Admin")]` فقط
+
+#### القسم الأول: فورم إضافة مؤلف
+
+| الحقل              | id التاج        | البيانات          |
+| ------------------ | --------------- | ----------------- |
+| اسم المؤلف         | `#authorName`   | Name              |
+| الكود              | `#contractId`   | Code (Unique)     |
+| كلمة المرور        | `#contractPass` | Password → BCrypt |
+| تاريخ بداية العقد  | `#startDate`    | ContractStart     |
+| تاريخ انتهاء العقد | `#endDate`      | ContractEnd       |
+| مصروفات أساسية     | `#basicFees`    | BasicFees         |
+
+#### الأزرار:
+
+| الزر                                         | الـ Action                                                          | يؤثر على                                              |
+| -------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------- |
+| **حفظ البيانات** `#saveBtn` → `saveAuthor()` | `POST /Admin/Authors/Create` أو `POST /Admin/Authors/Update` (JSON) | يُضيف أو يُعدل صف في جدول `Authors`                   |
+| **بالاسم** `#btnName`                        | `GET /Admin/Authors/Search?term=xx&by=name`                         | يفلتر — لا يغير DB                                    |
+| **بالكود** `#btnCode`                        | `GET /Admin/Authors/Search?term=xx&by=code`                         | يفلتر — لا يغير DB                                    |
+| **⋮ (تفاصيل)** (لكل صف)                      | `showAuthorDetails(id)` — يفتح Modal                                | يجلب بيانات المؤلف ويعرضها                            |
+| **حذف** (داخل الـ Modal)                     | `POST /Admin/Authors/Delete/{id}`                                   | يحذف من `Authors` — **مشروط**: لا يحذف لو عنده مبيعات |
+| **تعديل** (داخل الـ Modal)                   | يملأ الفورم بالبيانات الحالية                                       | —                                                     |
+
+#### الجدول يعرض:
+
+المؤلف | الكود | الأساسية | الأيام المتبقية (badge: نشط/ينتهي قريباً/منتهي) | عدد المبيعات | إدارة (⋮)
+
+---
+
+### 📖 صفحة 4: مبيعاتي — `/Author/Sales/MySales`
+
+**ملف View:** `Areas/Author/Views/Sales/MySales.cshtml`  
+**Controller:** `Areas/Author/Controllers/SalesController.cs`  
+**CSS:** `wwwroot/css/my-sales.css`  
+**الصلاحية:** `[Authorize(Roles = "Author")]` فقط - الكاتب يرى مبيعاته فقط
+
+#### الـ UI:
+
+- كارد: إجمالي عدد العمليات
+- كارد: إجمالي المبيعات (بالجنيه)
+- جدول المبيعات (بدون أزرار تعديل/حذف — قراءة فقط)
+- صف المجموع الكلي في أسفل الجدول
+
+#### الأزرار:
+
+| الزر             | الـ Action                 | يؤثر على                                              |
+| ---------------- | -------------------------- | ----------------------------------------------------- |
+| **تحميل تقريري** | `GET /Author/Sales/Export` | يُولّد ملف `.doc` مخصص للكاتب ده فقط — **لا يغير DB** |
+
+> ⚠️ الكاتب **لا يستطيع** إضافة/تعديل/حذف مبيعات — كل العمليات من الأدمن فقط.
+
+---
+
+## 4. ✅ الميزات المكتملة (Completed Features)
+
+| الميزة                                  | الحالة   |
+| --------------------------------------- | -------- |
+| Authentication بـ Cookie                | ✅ مكتمل |
+| نظام الصلاحيات (Admin/Author)           | ✅ مكتمل |
+| CRUD المبيعات (Admin)                   | ✅ مكتمل |
+| CRUD المؤلفين (Admin)                   | ✅ مكتمل |
+| عرض مبيعات الكاتب (Author)              | ✅ مكتمل |
+| بحث في المبيعات (بالاسم/الكود)          | ✅ مكتمل |
+| بحث في المؤلفين (بالاسم/الكود)          | ✅ مكتمل |
+| تصدير Word (Admin - كل المبيعات)        | ✅ مكتمل |
+| تصدير Word (Author - مبيعاته فقط)       | ✅ مكتمل |
+| Auto-Migrate عند التشغيل                | ✅ مكتمل |
+| Seed Data للـ Admin                     | ✅ مكتمل |
+| Anti-Forgery Token                      | ✅ مكتمل |
+| BCrypt للكلمات المرور                   | ✅ مكتمل |
+| ContractStatus (نشط/ينتهي قريباً/منتهي) | ✅ مكتمل |
+| Repository Pattern + Unit of Work       | ✅ مكتمل |
+| واجهات Interfaces منفصلة                | ✅ مكتمل |
+| DTOs منفصلة (Input/Output)              | ✅ مكتمل |
+| Validation على الـ DTOs                 | ✅ مكتمل |
+| TotalAmount يُحسب backend فقط           | ✅ مكتمل |
+| AuthorId يُقرأ من الكوكي (Author)       | ✅ مكتمل |
+| منع حذف مؤلف عنده مبيعات                | ✅ مكتمل |
+| Layout مشترك + Navbar ذكي               | ✅ مكتمل |
+
+---
+
+## 5. ❌ الميزات الناقصة / غير المكتملة
+
+| الميزة                                     | الحالة        | الملاحظة                                                                               |
+| ------------------------------------------ | ------------- | -------------------------------------------------------------------------------------- |
+| **Repositories غير مسجلة في DI بشكل صحيح** | ⚠️ مشكلة      | `UnitOfWork` ينشئ Repositories بـ `new` بدل من inject — يكسر الـ DI                    |
+| **HTML في Export بدل Word حقيقي**          | ⚠️ محدود      | الملف `.doc` هو HTML مُعاد تسميته — ليس Word حقيقي (يفتح لكن تنسيق محدود)              |
+| **إظهار اسم الكاتب في لوحة الأدمن**        | ⚠️ ناقص       | الجدول يعرض `AuthorCode` بس مش `AuthorName` — رغم إن `SaleViewModel` فيها `AuthorName` |
+| **تغيير كلمة مرور الأدمن**                 | ❌ مش موجود   | ما فيش واجهة لتغيير بيانات الأدمن نفسه                                                 |
+| **Pagination**                             | ❌ مش موجود   | لو البيانات كتيرة الجدول هيبقى طويل جداً                                               |
+| **AccessDenied View**                      | ❌ ناقص       | الـ Action موجود بس الـ View مش موجود                                                  |
+| **Error Handler View**                     | ❌ ناقص       | `app.UseExceptionHandler("/Home/Error")` بس مافيش `HomeController`                     |
+| **شاشة تحميل (Loading)**                   | ❌ مش موجود   | في حالة بطء الشبكة                                                                     |
+| **Confirmation قبل الحذف**                 | ❓ حسب الـ JS | مش واضح من الـ View — متوقع في `admin.js`                                              |
+
+---
+
+## 6. 🛠️ ما محتاجين نعمله عشان نشغل المشروع
+
+> [!IMPORTANT]
+> المشروع يحتاج الخطوات دي عشان يشتغل من البداية صح
+
+### الخطوة 1: التأكد من الـ Database
+
+```
+Connection String: (localdb)\MSSQLLocalDB → AlAsma_SalesDB
+```
+
+لازم **SQL Server LocalDB** مثبت — بييجي مع Visual Studio.  
+الـ Migrations جاهزة، والـ Auto-Migrate شغال في `Program.cs`.
+
+### الخطوة 2: مشكلة في الـ UnitOfWork
+
+```csharp
+// ❌ المشكلة الحالية في Repositories.cs line 97-98:
+public IAuthorRepository Authors { get; } = new AuthorRepository(db);
+public ISaleRepository Sales { get; } = new SaleRepository(db);
+```
+
+ده بينشئ Repository جديد بـ `new` بدل ما يستخدم الـ DI — الـ DI في `Program.cs` سجّل `IAuthorRepository` و`ISaleRepository` لكنهم مش بيتستخدموا.
+
+### الخطوة 3: مشكلة AccessDenied + Error Views
+
+- محتاج نعمل View لـ `/Account/AccessDenied`
+- أو نعمل `HomeController` بـ `Error` action
+
+### الخطوة 4: التحقق من الـ JS Files
+
+- `admin.js` و `author-manage.js` موجودين لكن مش اتحللوا — هما اللي بيتحكموا في كل الـ AJAX calls والـ Modals
+
+---
+
+## 7. 🔄 تدفق العمل (Flow)
+
+```mermaid
+graph TD
+    A[الزيارة الأولى /] --> B[/Account/Login]
+    B --> C{تسجيل دخول}
+    C --> D[Admin] --> E[/Admin/Dashboard/Index]
+    C --> F[Author] --> G[/Author/Sales/MySales]
+
+    E --> H[إضافة بيع]
+    E --> I[تعديل بيع]
+    E --> J[حذف بيع]
+    E --> K[بحث]
+    E --> L[تحميل Word كل المبيعات]
+    E --> M[/Admin/Authors/Manage]
+
+    M --> N[إضافة مؤلف]
+    M --> O[تعديل مؤلف]
+    M --> P[حذف مؤلف]
+
+    G --> Q[عرض مبيعاتي فقط]
+    G --> R[تحميل Word مبيعاتي]
+```
+
+---
+
+## 8. 📦 الحزم المستخدمة (NuGet)
+
+| الحزمة                                        | الغرض                 |
+| --------------------------------------------- | --------------------- |
+| `Microsoft.EntityFrameworkCore.SqlServer`     | الاتصال بـ SQL Server |
+| `Microsoft.EntityFrameworkCore.Tools`         | المايجريشنز           |
+| `Microsoft.AspNetCore.Authentication.Cookies` | Cookie Auth           |
+| `BCrypt.Net-Next`                             | تشفير كلمات المرور    |

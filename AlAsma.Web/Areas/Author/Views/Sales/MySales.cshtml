@@ -1,0 +1,110 @@
+﻿@model IEnumerable<AlAsma.Web.DTOs.SaleViewModel>
+@{
+    ViewData["Title"] = "مبيعاتي";
+    var total = Model.Sum(s => s.TotalAmount);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css">
+}
+
+<div class="page-wrapper">
+    <header class="dash-header">
+        <div class="header-text">
+            <h2><i class="fa-solid fa-book-open"></i> مبيعاتي</h2>
+            <p>أهلاً، <strong>@ViewBag.AuthorName</strong></p>
+        </div>
+        <div class="header-date">
+            <i class="fa-regular fa-calendar"></i>
+            <span>@DateTime.Now.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("ar-EG"))</span>
+        </div>
+    </header>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-top">
+                <div class="stat-icon icon-blue"><i class="fa-solid fa-receipt"></i></div>
+                <div class="stat-badge neutral">إحصاء سريع</div>
+            </div>
+            <div class="stat-bottom">
+                <span class="stat-label">إجمالي العمليات</span>
+                <span class="stat-value">@Model.Count()</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <div class="stat-icon icon-teal"><i class="fa-solid fa-money-bill-wave"></i></div>
+                <div class="stat-badge positive"><i class="fa-solid fa-arrow-trend-up"></i> إجمالي</div>
+            </div>
+            <div class="stat-bottom">
+                <span class="stat-label">إجمالي المبيعات</span>
+                <span class="stat-value"><span>@total.ToString("N2")</span> <small>ج.م</small></span>
+            </div>
+        </div>
+    </div>
+
+    <section class="table-section">
+        @if (!Model.Any())
+        {
+            <div style="text-align: center; color: #64748b; padding: 40px;">
+                <i class="fa-solid fa-inbox" style="font-size: 3rem; margin-bottom: 10px; color: #cbd5e1;"></i>
+                <p>لا توجد مبيعات مسجّلة بعد</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-header-row">
+                <div class="table-title">
+                    <h3><i class="fa-regular fa-clock"></i> سجل مبيعاتك</h3>
+                </div>
+                <div class="table-controls">
+                    <a asp-area="Author" asp-controller="Sales" asp-action="Export" class="btn-export">
+                        <i class="fa-solid fa-file-word"></i> تحميل تقريري
+                    </a>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>الكتاب</th>
+                            <th>السعر</th>
+                            <th>المصروفات</th>
+                            <th>المجموع</th>
+                            <th>الكمية</th>
+                            <th>المنفذ</th>
+                            <th>التاريخ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="book-name-cell">
+                                        <div class="book-avatar bg-blue">@s.BookTitle.FirstOrDefault()</div>
+                                        <span class="book-title-text">@s.BookTitle</span>
+                                    </div>
+                                </td>
+                                <td class="font-semibold">@s.SalePrice.ToString("N2")</td>
+                                <td class="text-secondary">@s.BasicExpenses.ToString("N2")</td>
+                                <td class="total-col font-bold text-dark">@s.TotalAmount.ToString("N2")</td>
+                                <td>@s.Quantity</td>
+                                <td><span class="text-secondary">@s.StoreLocation</span></td>
+                                <td class="text-secondary">@s.SaleDate</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr style="background-color: #f1f5f9;">
+                            <td colspan="3" style="text-align: left;"><strong style="color: #0f172a;">المجموع الكلي:</strong></td>
+                            <td colspan="4"><strong style="color: var(--primary); font-size: 1.1rem;">@total.ToString("N2") ج.م</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+

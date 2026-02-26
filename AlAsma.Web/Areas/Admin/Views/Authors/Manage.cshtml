@@ -1,0 +1,149 @@
+﻿@model IEnumerable<AlAsma.Web.DTOs.AuthorViewModel>
+@{
+    ViewData["Title"] = "إدارة عقود المؤلفين";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css">
+    <style>
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; }
+        .status-badge.active { background: #d1fae5; color: #065f46; }
+        .status-badge.expired { background: #fee2e2; color: #991b1b; }
+    </style>
+}
+
+<div class="page-wrapper">
+    <header class="dash-header">
+        <div class="header-text">
+            <h2>إدارة عقود المؤلفين</h2>
+            <p>مؤسسة الأسمى للنشر والتوزيع</p>
+        </div>
+        <div class="header-date">
+            <i class="fa-solid fa-file-signature"></i>
+            <span>إضافة وتعديل العقود</span>
+        </div>
+    </header>
+
+    <!-- فورم إضافة مؤلف -->
+    <section class="action-card">
+        <div class="card-header">
+            <h3><i class="fa-solid fa-user-plus"></i> تسجيل مؤلف جديد</h3>
+        </div>
+        
+        <!-- ← trick لمنع المتصفح من تعبئة الحقول تلقائياً -->
+        <input type="text" style="display:none" name="fake_user" autocomplete="username">
+        <input type="password" style="display:none" name="fake_pass" autocomplete="current-password">
+
+        <div class="form-grid">
+            <div class="input-col">
+                <label>اسم المؤلف</label>
+                <input type="text" id="authorName" placeholder="أدخل الاسم" autocomplete="off">
+            </div>
+            <div class="input-col">
+                <label>الكود</label>
+                <input type="text" id="contractId" placeholder="كود المؤلف" autocomplete="off">
+            </div>
+            <div class="input-col">
+                <label>كلمة المرور</label>
+                <input type="password" id="contractPass" placeholder="كلمة المرور" autocomplete="new-password">
+            </div>
+            <div class="input-col">
+                <label>تاريخ بداية العقد</label>
+                <input type="date" id="startDate" autocomplete="off">
+            </div>
+            <div class="input-col">
+                <label>تاريخ انتهاء العقد</label>
+                <input type="date" id="endDate" autocomplete="off">
+            </div>
+            <div class="input-col">
+                <label>مصروفات أساسية</label>
+                <div class="input-with-currency">
+                    <input type="number" id="basicFees" placeholder="0.00" step="0.01" autocomplete="off">
+                    <span>ج.م</span>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="btn-primary" id="saveBtn" onclick="saveAuthor()">
+                <i class="fa-solid fa-floppy-disk"></i> حفظ البيانات
+            </button>
+        </div>
+    </section>
+
+    <!-- البحث والجدول -->
+    <section class="table-section">
+        <div class="table-header-row">
+            <div class="table-title">
+                <h3><i class="fa-solid fa-users"></i> قائمة المؤلفين</h3>
+            </div>
+            <div class="table-controls">
+                <div class="search-box input-large">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="searchInput" placeholder="ابدأ الكتابة للبحث..." oninput="instantSearch()">
+                </div>
+                <div class="search-options">
+                    <button id="btnName" class="search-pill active-search" onclick="setSearchMode('name')">بالاسم</button>
+                    <button id="btnCode" class="search-pill" onclick="setSearchMode('code')">بالكود</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>المؤلف</th>
+                        <th>كود</th>
+                        <th>أساسية</th>
+                        <th>المتبقي</th>
+                        <th>المبيعات</th>
+                        <th>إدارة</th>
+                    </tr>
+                </thead>
+                <tbody id="authorsTableBody">
+                    @* Populated via JS/Server *@
+                    @foreach (var a in Model)
+                    {
+                        var cls = a.ContractStatus == "نشط" ? "active" : "expired";
+                        var txt = a.DaysRemaining.HasValue ? $"{a.DaysRemaining} يوم" : a.ContractStatus;
+                        <tr data-id="@a.Id">
+                            <td>
+                                <div class="book-name-cell">
+                                    <div class="book-avatar bg-blue">@a.Name.FirstOrDefault()</div>
+                                    <span class="book-title-text">@a.Name</span>
+                                </div>
+                            </td>
+                            <td><span class="badge-pill filter-badge">@a.Code</span></td>
+                            <td class="font-semibold">@a.BasicFees.ToString("N2")</td>
+                            <td><span class="status-badge @cls">@txt</span></td>
+                            <td>@a.SalesCount</td>
+                            <td>
+                                <div class="action-cell">
+                                    <button class="icon-btn btn-edit" onclick="showAuthorDetails(@a.Id)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="table-footer">
+            <div id="authorsPagination" class="pagination-bar"></div>
+        </div>
+    </section>
+</div>
+
+<!-- Author Details Modal -->
+<div id="infoModal" class="modal">
+    <div class="modal-content new-modal">
+        <span class="close-modal" onclick="closeModal()">&times;</span>
+        <h3><i class="fa-solid fa-file-contract"></i> تفاصيل العقد</h3>
+        <div id="modalDetails"></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/author-manage.js"></script>
+}

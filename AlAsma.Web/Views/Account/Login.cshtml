@@ -1,0 +1,63 @@
+﻿@model AlAsma.Web.DTOs.LoginDto
+@{
+    ViewData["Title"] = "تسجيل الدخول";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="~/css/login.css">
+    <title>تسجيل الدخول — الأسمى</title>
+</head>
+<body>
+    <div class="login-wrapper">
+        <div class="login-container">
+            <div class="login-box">
+                <div class="logo-area">
+                    <img src="/img/logo.png" alt="الأسمى للنشر" onerror="this.style.display='none'">
+                </div>
+
+                <h2>مرحباً بك مجدداً</h2>
+                <p class="subtitle">سجل دخولك لمتابعة مبيعاتك وأثرك</p>
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert-error">@Html.ValidationSummary(false)</div>
+                }
+
+                <form asp-controller="Account" asp-action="Login" asp-area="" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="input-group">
+                        <label><i class="fa-solid fa-id-card"></i> كود المستخدم</label>
+                        <input asp-for="Code" placeholder="أدخل الكود الخاص بك">
+                        <span asp-validation-for="Code" class="field-error"></span>
+                    </div>
+
+                    <div class="input-group">
+                        <label><i class="fa-solid fa-lock"></i> كلمة المرور</label>
+                        <input asp-for="Password" placeholder="••••••••">
+                        <span asp-validation-for="Password" class="field-error"></span>
+                    </div>
+
+                    <button type="submit" class="login-btn">
+                        <span>دخول للنظام</span>
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                </form>
+
+                <div class="quote-area">
+                    <p>"نقطة... فكرة... وأثر لا يَزول!"</p>
+                    <span class="highlight">مبيعاتك بين يديك</span>
+                </div>
+            </div>
+        </div>
+        <footer class="login-footer">
+            <p class="copyright">&copy; 2026 جميع الحقوق محفوظة لدار الأسمى</p>
+        </footer>
+    </div>
+</body>
+</html>

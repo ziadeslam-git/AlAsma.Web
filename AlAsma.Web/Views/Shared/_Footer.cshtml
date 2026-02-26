@@ -1,0 +1,29 @@
+﻿<footer class="main-footer">
+    <div class="footer-content">
+        <div class="footer-section about">
+            <h3>الأسمى للنشر والتوزيع</h3>
+            <p>نقطة.... فكرة.... وأثر لا يَزول<br>مبيعاتك بين يديك</p>
+        </div>
+        <div class="footer-section links">
+            <h4>روابط سريعة</h4>
+            <ul>
+                @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+                {
+                    <li><a asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><i class="fas fa-home"></i> الرئيسية</a></li>
+                    <li><a asp-area="Admin" asp-controller="Authors" asp-action="Manage"><i class="fas fa-user-plus"></i> إضافة كاتب</a></li>
+                }
+            </ul>
+        </div>
+        <div class="footer-section contact">
+            <h4>تواصل معنا</h4>
+            <div class="socials">
+                <a href="#"><i class="fab fa-facebook"></i></a>
+                <a href="#"><i class="fab fa-whatsapp"></i></a>
+                <a href="#"><i class="fas fa-envelope"></i></a>
+            </div>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        &copy; 2026 جميع الحقوق محفوظة | مؤسسة الأسمى للنشر
+    </div>
+</footer>

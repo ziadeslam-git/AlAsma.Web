@@ -1,0 +1,44 @@
+﻿@using System.Security.Claims
+
+<nav class="navbar">
+    <div class="nav-container">
+        <a href="@(User.IsInRole("Admin") ? "/Admin/Dashboard/Index" : "/Author/Sales/MySales")" class="logo">
+            الأسمىٰ للنشر والتوزيع
+        </a>
+
+        <ul class="nav-links">
+            @if (User.IsInRole("Admin"))
+            {
+                <li>
+                    <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index"
+                       class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Dashboard" ? "active" : "")">
+                        الرئيسية
+                    </a>
+                </li>
+                <li>
+                    <a asp-area="Admin" asp-controller="Authors" asp-action="Manage"
+                       class="@(ViewContext.RouteData.Values["controller"]?.ToString() == "Authors" ? "active" : "")">
+                        إضافة كاتب
+                    </a>
+                </li>
+            }
+            else
+            {
+                <li>
+                    <a asp-area="Author" asp-controller="Sales" asp-action="MySales" class="active">
+                        مبيعاتي
+                    </a>
+                </li>
+            }
+        </ul>
+
+        <div class="nav-user">
+            <span><i class="fa-solid fa-user"></i> @User.FindFirstValue(ClaimTypes.Name)</span>
+            <form asp-controller="Account" asp-action="Logout" asp-area="" method="post" style="display:inline;">
+                <button type="submit" class="logout-btn">
+                    <i class="fa-solid fa-right-from-bracket"></i> خروج
+                </button>
+            </form>
+        </div>
+    </div>
+</nav>

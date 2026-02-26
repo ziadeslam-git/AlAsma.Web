@@ -1,0 +1,200 @@
+﻿@model IEnumerable<AlAsma.Web.DTOs.SaleViewModel>
+@{
+    ViewData["Title"] = "لوحة تحكم المدير";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/admin.css">
+}
+
+<div class="page-wrapper">
+    <!-- ─── Header ────────────────────────────────────── -->
+    <header class="dash-header">
+        <div class="header-text">
+            <h2>لوحة المبيعات</h2>
+            <p>مرحباً بك، إليك نظرة سريعة على أداء اليوم</p>
+        </div>
+        <div class="header-date">
+            <i class="fa-regular fa-calendar"></i>
+            <span>@DateTime.Now.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("ar-EG"))</span>
+        </div>
+    </header>
+
+    <!-- ─── Stats Cards ─────────────────────────── -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-top">
+                <div class="stat-icon icon-blue"><i class="fa-solid fa-receipt"></i></div>
+                <div class="stat-badge positive"><i class="fa-solid fa-arrow-trend-up"></i> 12%</div>
+            </div>
+            <div class="stat-bottom">
+                <span class="stat-label">إجمالي العمليات</span>
+                <span class="stat-value" id="statCount">@Model.Count()</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <div class="stat-icon icon-teal"><i class="fa-solid fa-money-bill-wave"></i></div>
+                <div class="stat-badge positive"><i class="fa-solid fa-arrow-trend-up"></i> 5.2%</div>
+            </div>
+            <div class="stat-bottom">
+                <span class="stat-label">إجمالي المبالغ</span>
+                <span class="stat-value"><span id="statTotal">@Model.Sum(s => s.TotalAmount).ToString("N2")</span> <small>ج.م</small></span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top">
+                <div class="stat-icon icon-purple"><i class="fa-solid fa-book"></i></div>
+                <div class="stat-badge neutral">0%</div>
+            </div>
+            <div class="stat-bottom">
+                <span class="stat-label">كتب مباعة</span>
+                <span class="stat-value" id="statBooks">@Model.Select(s => s.BookTitle).Distinct().Count()</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── فورم تسجيل بيع جديد ─────────────────── -->
+    <section class="action-card">
+        <div class="card-header">
+            <h3><i class="fa-solid fa-file-pen"></i> تسجيل عملية جديدة</h3>
+        </div>
+        <div class="form-grid">
+            <div class="input-col">
+                <label>اسم الكتاب</label>
+                <input type="text" id="booktitle" placeholder="أدخل اسم الكتاب">
+            </div>
+            <div class="input-col">
+                <label>كود الكاتب</label>
+                <input type="text" id="authorCode" placeholder="CODE">
+            </div>
+            <div class="input-col">
+                <label>منفذ البيع</label>
+                <input type="text" id="storeLocation" placeholder="المكتب الرئيسي">
+            </div>
+            
+            <div class="input-col">
+                <label>سعر البيع</label>
+                <div class="input-with-currency">
+                    <input type="number" id="priceTag" placeholder="0.00" step="0.01">
+                    <span>ج.م</span>
+                </div>
+            </div>
+            <div class="input-col">
+                <label>الكمية</label>
+                <input type="number" id="count" placeholder="1" min="1">
+            </div>
+            <div class="input-col">
+                <label>مصروفات إضافية</label>
+                <div class="input-with-currency">
+                    <input type="number" id="basic" placeholder="0.00" step="0.01">
+                    <span>ج.م</span>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button class="btn-primary" id="addSaleBtn">
+                <i class="fa-solid fa-floppy-disk"></i> حفظ العملية
+            </button>
+            <div class="total-display">
+                <span class="total-label">المجموع النهائي:</span>
+                <span class="total-amount" id="total">0.00 ج.م</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── جدول المبيعات ─────────────────────── -->
+    <section class="table-section">
+        <div class="table-header-row">
+            <div class="table-title">
+                <h3><i class="fa-regular fa-clock"></i> أحدث العمليات</h3>
+            </div>
+            <div class="table-controls">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="search" placeholder="بحث...">
+                </div>
+                <div class="search-options">
+                    <button id="searchByTitle" class="search-pill active-search">اسم الكتاب</button>
+                    <button id="searchByCode" class="search-pill">كود الكاتب</button>
+                </div>
+                <button id="exportWord" class="btn-export">
+                    <i class="fa-solid fa-download"></i> تصدير
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="modern-table">
+                <thead>
+                    <tr>
+                        <th>اسم الكتاب</th>
+                        <th>الكاتب</th>
+                        <th>كود الكاتب</th>
+                        <th>السعر</th>
+                        <th>المصروفات</th>
+                        <th>المجموع</th>
+                        <th>الكمية</th>
+                        <th>المنفذ</th>
+                        <th>التاريخ والوقت</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="salesTableBody">
+                    @* Content populated via JS on load, but we can leave initial server render too. *@
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="table-footer">
+            <a href="#" class="view-all-link">عرض جميع العمليات <i class="fa-solid fa-arrow-left"></i></a>
+            <div id="salesPagination" class="pagination-bar"></div>
+        </div>
+    </section>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="modal">
+    <div class="modal-content new-modal">
+        <span class="close-modal" onclick="closeEditModal()">&times;</span>
+        <h3><i class="fa-solid fa-pen-to-square"></i> تعديل بيانات البيع</h3>
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+            <div class="input-col">
+                <label>اسم الكتاب</label>
+                <input type="text" id="editBookTitle" placeholder="اسم الكتاب">
+            </div>
+            <div class="input-col">
+                <label>كود الكاتب</label>
+                <input type="text" id="editAuthorCode" placeholder="كود الكاتب">
+            </div>
+            <div class="input-col">
+                <label>منفذ البيع</label>
+                <input type="text" id="editStoreLocation" placeholder="منفذ البيع">
+            </div>
+            <div class="input-col">
+                <label>سعر البيع</label>
+                <input type="number" id="editPriceTag" placeholder="سعر البيع" step="0.01">
+            </div>
+            <div class="input-col">
+                <label>الكمية</label>
+                <input type="number" id="editCount" placeholder="الكمية" min="1">
+            </div>
+            <div class="input-col">
+                <label>مصروفات أساسية</label>
+                <input type="number" id="editBasic" placeholder="مصروفات أساسية" step="0.01">
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button id="saveEditBtn" class="btn-primary">
+                <i class="fa-solid fa-floppy-disk"></i> حفظ التعديلات
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <!-- Re-using existing admin.js hook setup -->
+    <script src="~/js/admin.js"></script>
+}
